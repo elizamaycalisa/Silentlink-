@@ -98,7 +98,7 @@ function practiceScreen(id) {
 
   return `
   <div class="flex between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
-    <button class="icon-btn" style="width:54px;height:54px;border-radius:16px" data-nav="#/learner/home" aria-label="Back home">${ic("arrow-left")}</button>
+    <button class="icon-btn" style="width:54px;height:54px;border-radius:16px" data-nav="${state.teacherPracticePreview ? "#/teacher/dashboard" : "#/learner/home"}" aria-label="${state.teacherPracticePreview ? "Back to teacher dashboard" : "Back home"}">${ic("arrow-left")}</button>
     <div class="dots" role="progressbar" aria-valuemin="1" aria-valuemax="${state.practiceSet.length}" aria-valuenow="${idx + 1}" aria-label="Sign practice progress">
       ${state.practiceSet.map((s, i) => `<i class="${i < idx ? "done" : i === idx ? "now" : ""}"></i>`).join("")}
     </div>
@@ -162,6 +162,49 @@ function practiceFeedbackHTML() {
   return `<div class="feedback-strip ${msg.cls}">${ic(msg.icon)}<div>${msg.text}</div></div>`;
 }
 
+let practiceAudioContext = null;
+let practiceClapBufferPromise = null;
+
+function preparePracticeAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+
+  try {
+    practiceAudioContext = practiceAudioContext || new AudioContextClass();
+    if (practiceAudioContext.state === "suspended") {
+      practiceAudioContext.resume().catch((error) => console.error("Could not enable practice audio.", error));
+    }
+    if (!practiceClapBufferPromise) {
+      practiceClapBufferPromise = fetch("assets/audio/clap.mp3")
+        .then((response) => {
+          if (!response.ok) throw new Error(`Practice clap audio request failed: ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then((data) => practiceAudioContext.decodeAudioData(data))
+        .catch((error) => {
+          practiceClapBufferPromise = null;
+          console.error("Could not load practice clap audio.", error);
+          return null;
+        });
+    }
+  } catch (error) {
+    console.error("Could not initialize practice audio.", error);
+  }
+}
+
+function playClapSound() {
+  const context = practiceAudioContext;
+  if (!context || !practiceClapBufferPromise) return;
+
+  practiceClapBufferPromise.then((buffer) => {
+    if (!buffer || context.state !== "running") return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start(0, 0, Math.min(3, buffer.duration));
+  }).catch((error) => console.error("Could not play practice clap audio.", error));
+}
+
 function updatePracticeUI() {
   const cam = $("#practice-cam");
   const fb = $("#practice-feedback");
@@ -182,6 +225,7 @@ function updatePracticeUI() {
       state.stars += 3;
       if (star) star.textContent = state.stars;
       toast("3 stars! Handy is cheering for you.", "ok", "star");
+      playClapSound();
       confetti();
     }
     const nextBtn = $("[data-act='practice-next']");
@@ -270,13 +314,19 @@ function rewardScreen() {
 
 /* ---------------- My Stars ---------------- */
 function starsScreen() {
+  const backTarget = state.teacherPracticePreview ? "#/teacher/dashboard" : "#/learner/home";
+  const backLabel = state.teacherPracticePreview ? "Back to teacher dashboard" : "Back home";
   return `
+  <div class="flex between" style="margin-bottom:12px">
+    <button class="icon-btn" style="width:54px;height:54px;border-radius:16px" data-nav="${backTarget}" aria-label="${backLabel}">${ic("arrow-left")}</button>
+    <span class="star-pill" aria-label="Stars collected">${ic("star")}${state.stars}</span>
+  </div>
+
   <div class="page-head">
     <div class="grow">
       <h1 class="page-title" style="font-size:40px;font-weight:900">Your sticker garden</h1>
       <p class="page-sub" style="font-size:18px">Every sign you practice helps something grow.</p>
     </div>
-    <span class="star-pill" aria-label="Stars collected">${ic("star")}${state.stars}</span>
   </div>
 
   <div class="garden">
@@ -284,8 +334,8 @@ function starsScreen() {
       ${s.unlocked
         ? `<span style="width:62%;aspect-ratio:1;border-radius:16px;display:grid;place-items:center;background:${s.icon === "star" || s.icon === "sun" ? "#FEF3C7" : s.icon === "heart" ? "#FFE4E6" : s.icon === "rainbow" ? "#EDE9FE" : "#DCFCE7"};color:${s.icon === "heart" ? "#BE123C" : s.icon === "rainbow" ? "#6D28D9" : "#15803D"}">${ic(s.icon)}</span>
           <small>${s.name}</small>`
-        : `<span style="width:54%;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.5);color:#94A3B8">${ic("lock")}</span>
-          <small style="color:#94A3B8">Keep practicing</small>`}
+        : `<span style="width:54%;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.86);color:#334155">${ic("lock")}</span>
+          <small style="color:#334155">Keep practicing</small>`}
     </div>`).join("")}
   </div>
 
@@ -315,6 +365,7 @@ function starsScreen() {
 /* ---------------- learner actions ---------------- */
 Object.assign(ACTIONS, {
   "camera-allow": () => {
+    preparePracticeAudio();
     state.camAllowed = true;
     state.camPromptSeen = true;
     closeModal();

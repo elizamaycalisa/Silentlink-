@@ -67,8 +67,8 @@ function queueScreen() {
       const items = all.filter((s) => s.status === col.status && q(s));
       const dim = state.queueFilter !== "All" && state.queueFilter !== col.status;
       return `<section class="kan-col" style="${dim ? "opacity:.5" : ""}">
-        <h2><span style="color:${col.status === "Validated" ? "#15803D" : col.status === "Under Review" ? "#92400E" : "#64748B"}">${ic(col.icon)}</span>${col.status}<span class="count">${items.length}</span></h2>
-        ${items.length ? items.map(queueCard).join("") : `<div style="padding:14px 8px;text-align:center;color:#94A3B8;font-size:11.5px;line-height:1.5">${ic("inbox")}<br/>Nothing here<br/><span style="font-size:10px">${col.hint}</span></div>`}
+        <h2><span style="color:${col.status === "Validated" ? "#15803D" : col.status === "Under Review" ? "#92400E" : "#475569"}">${ic(col.icon)}</span>${col.status}<span class="count">${items.length}</span></h2>
+        ${items.length ? items.map(queueCard).join("") : `<div style="padding:14px 8px;text-align:center;color:#475569;font-size:11.5px;line-height:1.5">${ic("inbox")}<br/>Nothing here<br/><span style="font-size:10px">${col.hint}</span></div>`}
       </section>`;
     }).join("")}
   </div>

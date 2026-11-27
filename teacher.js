@@ -119,7 +119,7 @@ function dashboardScreen() {
           ${[
             ["Validated", validated, "#22C55E"],
             ["Under review", review, "#F59E0B"],
-            ["Draft", drafts, "#94A3B8"],
+            ["Draft", drafts, "#475569"],
           ].map(([label, n, color]) => `<div>
             <div class="flex between" style="font-size:11.5px;font-weight:700;margin-bottom:4px"><span>${label}</span><span>${n}</span></div>
             <div class="track" style="background:#EDF1F7;height:7px"><i style="width:${(n / 13) * 100}%;background:${color}"></i></div>

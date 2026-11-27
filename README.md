@@ -8,9 +8,11 @@ Authentication and Firestore are used for sign-in and the shared sign reference 
 ## Run it
 
 ```powershell
-py -m http.server 3000
+npx --yes http-server -p 3000 -c-1
 # open http://localhost:3000
 ```
+
+The `-c-1` option disables browser caching so saved changes appear after a refresh.
 
 Firebase's web SDK is loaded from Google's CDN, so an internet connection is required to sign
 in and access Firestore. Fonts and Lucide icons remain bundled in `assets/`.

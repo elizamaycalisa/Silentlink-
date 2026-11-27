@@ -8,10 +8,12 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const state = {
   user: null,
   role: null,
+  teacherPracticePreview: false,
   firebaseUser: null,
   profileSetup: null,
   authError: "",
   learnerLoadError: "",
+  loginKeyboardSubmit: false,
   learnersLoading: false,
   stars: 14,
   lesson: ["hello", "thank-you"],
@@ -121,6 +123,7 @@ async function signOut() {
     await firebaseService.signOut();
     state.authError = "";
     state.profileSetup = null;
+    state.teacherPracticePreview = false;
     closeModal();
     go("/login");
   } catch (error) {
@@ -138,6 +141,8 @@ function later(fn, ms) {
   return t;
 }
 function go(path) {
+  if (state.role === "teacher" && path.startsWith("/learner/")) state.teacherPracticePreview = true;
+  if (path.startsWith("/teacher/")) state.teacherPracticePreview = false;
   if (location.hash === `#${path}`) render();
   else location.hash = path;
 }
@@ -541,11 +546,11 @@ function learnerShell(active, content, opts = {}) {
       </a>
       <div style="margin-left:auto;display:flex;align-items:center;gap:10px">
         <span class="star-pill" aria-label="${state.stars} stars collected">${ic("star")}<span id="star-count">${state.stars}</span></span>
-        <button class="role-chip" data-act="sign-out" title="Sign out" style="min-height:48px">
+        ${state.teacherPracticePreview ? `<button class="btn btn-secondary btn-sm" data-nav="#/teacher/dashboard">${ic("arrow-left")}Teacher view</button>` : `<button class="role-chip" data-act="sign-out" title="Sign out" style="min-height:48px">
           <span class="avatar lg" style="background:${who.bg};color:${who.color};width:38px;height:38px;font-size:16px">${who.initials}</span>
           <span><span style="display:block;font-weight:700;font-size:12.5px">${who.name}</span><small>Learner</small></span>
           ${ic("log-out")}
-        </button>
+        </button>`}
       </div>
     </header>
     ${offlineBar()}
@@ -586,7 +591,7 @@ function loginScreen() {
           <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
         </div>
         <p class="form-error" id="login-error" role="alert" hidden></p>
-        <button class="btn btn-primary btn-block login-submit" type="submit">Sign in</button>
+        <button class="btn btn-primary btn-block login-submit${state.loginKeyboardSubmit ? " keyboard-submit" : ""}" type="submit">Sign in</button>
       </form>`}
     </section>
   </main>`;
@@ -839,7 +844,28 @@ document.addEventListener("submit", (e) => {
   });
 });
 
+let loginKeyboardFeedbackTimer = null;
+
 document.addEventListener("keydown", (e) => {
+  const form = e.target instanceof HTMLInputElement ? e.target.form : null;
+  if (e.key === "Enter" && !e.isComposing && !e.repeat && form?.id === "login-form") {
+    e.preventDefault();
+    const submit = $(".login-submit", form);
+    if (submit) {
+      if (loginKeyboardFeedbackTimer) clearTimeout(loginKeyboardFeedbackTimer);
+      state.loginKeyboardSubmit = true;
+      submit.classList.remove("keyboard-submit");
+      void submit.offsetWidth;
+      submit.classList.add("keyboard-submit");
+      loginKeyboardFeedbackTimer = setTimeout(() => {
+        state.loginKeyboardSubmit = false;
+        $(".login-submit")?.classList.remove("keyboard-submit");
+        loginKeyboardFeedbackTimer = null;
+      }, 650);
+    }
+    form.requestSubmit();
+    return;
+  }
   if (e.key === "Escape") { closeModal(); if (state.protoOpen) { state.protoOpen = false; renderProto(); } }
 });
 
@@ -861,6 +887,7 @@ function initApp() {
     if (!user) {
       state.user = null;
       state.role = null;
+      state.teacherPracticePreview = false;
       if (currentParts()[0] !== "login") location.replace("#/login");
       else render();
       return;
@@ -879,6 +906,7 @@ function initApp() {
       state.learnerLoadError = "";
       state.user = profileUser(user, profile);
       state.role = profile.role;
+      if (profile.role !== "teacher") state.teacherPracticePreview = false;
       state.authError = "";
       const route = currentParts();
       if (!route.length || route[0] === "login") location.replace(ROLE_META[profile.role].home);
